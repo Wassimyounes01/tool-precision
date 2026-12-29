@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tool-precision"
+version = "1.0.0"
+description = "Preview and submit exact edits to an in-memory snippet using three JSON tools."
+requires-python = ">=3.10"
+readme = "README.md"
+dependencies = []
+
+[project.scripts]
+tool-precision = "tool_precision.__main__:main"
+
+[tool.setuptools]
+packages = ["tool_precision"]
