@@ -1,22 +1,30 @@
 # Tool Precision
 
-Give an assistant three tools to review a snippet. It reads numbered lines, previews a literal edit, and submits the candidate it inspected. The caller gets a receipt with exact character offsets. The library holds text in memory and never applies an edit or executes the snippet.
+**Give an AI reviewer a precise way to propose an edit.** Three tools let it read numbered lines, preview a literal replacement and return a receipt for the exact change it inspected. The source stays in memory and never runs.
 
-If two settings both say `15`, a search for `15` alone is ambiguous. A request for `15` on `L2` can identify one exact occurrence while leaving the first setting untouched.
+[Quick start](#quick-start) · [Python](#python-example) · [Model tools](#connect-a-model) · [JSON Lines](#json-lines) · [Limits](#receipt-and-limits)
 
-## Try it locally
+## Quick start
 
-Requires Python 3.10 or newer. The runtime uses the standard library. From a checkout, run the following commands.
+Run the demo from the checkout with **Python 3.10+**. It uses the standard library.
 
 ```sh
 python -B -m tool_precision demo
-python -B -m tool_precision schemas
-python -B -m unittest discover -s tests
 ```
 
-The demo returns a snapshot, a preview and a receipt. To install the package and the `tool-precision` console command, run `python -m pip install .` in a virtual environment.
+Two lines contain `15`. A search for `15` across the whole snippet is ambiguous. Asking for **`15` on `L2`** gives this preview.
 
-## Review a snippet in Python
+```diff
+ draft: 15
+-published: 15
++published: 30
+```
+
+The demo returns the original snapshot, the proposed text and a receipt. The receipt identifies **characters 22 through 23** in the original CRLF text. No file changes.
+
+To install the `tool-precision` command, run `python -m pip install .` in a virtual environment. To run the offline tests, use `python -B -m unittest discover -s tests`.
+
+## Python example
 
 ```python
 from tool_precision import Review
@@ -34,29 +42,33 @@ receipt = session.submit_review(
 assert receipt["edit"] == {"start": 22, "end": 24, "before": "15", "after": "30"}
 ```
 
-Each session has one consumer and one immutable source. Call `read_source` before the first preview. Use another preview to revise a proposal. A successful submission closes the session.
+Use **one session per immutable source** and a single consumer. Read the source before the first preview. You can revise a proposal by requesting another preview. A successful submission closes the session.
 
-| Scope | Matching rule |
+| Choose a scope | When to use it |
 | --- | --- |
-| `L1`, `L2`, … | The original fragment occurs exactly once on that line. Both strings must fit on a single line. |
-| `ALL` | The original fragment occurs once across the whole snippet. Exact multiline spans are allowed. |
-| `L0` | Pass two empty strings to propose no change. Supply a reason when submitting. The receipt has `edit: null`. |
+| **One line** · `L1`, `L2`, … | The original fragment occurs exactly once on that line. Both strings must fit on one line. |
+| **Whole snippet** · `ALL` | The original fragment occurs exactly once across the snippet. Exact multiline spans are allowed. |
+| **No change** · `L0` | Pass two empty strings and explain the decision when submitting. The receipt has `edit: null`. This works on empty input too. |
 
-Empty matches, ambiguous matches, unchanged replacements and implicit newline changes are rejected. The snippet can contain LF, CRLF, CR or a mix. The sequence of terminators and the final newline state must survive the edit. Unicode line separators count as data. Empty input can still receive a no-change review.
+The reviewer rejects empty matches, ambiguous matches, unchanged replacements and implicit newline changes. LF, CRLF, CR and mixed endings are supported. The edit must preserve the sequence of terminators and the final newline state. Unicode line separators count as data.
 
 ## Connect a model
 
-Export `tool_precision.tools()` as the function definitions. Send the selected function name and decoded JSON arguments to `session.call(name, arguments)`. Catch `tool_precision.ReviewError` and return the error to the model if you want it to retry. Only the three declared tools can be dispatched.
+Export `tool_precision.tools()` as function definitions, or inspect them with `python -B -m tool_precision schemas`. Pass the selected name and decoded JSON arguments to `session.call(name, arguments)`. Only these three tools can run.
 
-1. Call `read_source` with an empty object. Wait for the numbered lines.
-2. Call `preview_change` with `line`, `before` and `after`. Inspect the full preview. Each preview request through `call` invalidates the previous offer, including a rejected attempt. Identical proposals on the same source produce the same ID.
-3. Call `submit_review` with the latest `candidate_id` and a one-line `check` describing expected behavior or the reason for declining.
+| Tool | Arguments | What to do next |
+| --- | --- | --- |
+| `read_source` | `{}` | Read the numbered lines. |
+| `preview_change` | `line`, `before`, `after` | Inspect the entire preview and save its `candidate_id`. |
+| `submit_review` | `candidate_id`, `check` | Describe the expected behavior or the reason to decline in one line. |
 
-Treat snippets and model text as untrusted data. The check is a statement from the reviewer. This package does not validate its truth, run tests on the text or authorize any downstream action. IDs identify proposals. They provide no authentication.
+**Only the latest preview is valid.** Even a rejected preview attempt through `call` invalidates the prior offer. Identical proposals on the same source produce the same ID. Catch `tool_precision.ReviewError` and return the error to the model if you want it to retry.
 
-## Use JSON Lines
+> **Review boundary** — Snippets and model responses are untrusted data. The check records a reviewer’s statement. The library cannot establish its truth, run the proposed test or authorize a downstream action. Candidate IDs provide no authentication.
 
-Start `python -m tool_precision review`. Keep the process open and send one UTF-8 JSON object per line on standard input. Read each reply before the next request. The initial object returns `{"ready": true}`.
+## JSON Lines
+
+Start `python -m tool_precision review` and keep the process open. Send one UTF-8 object per line on standard input. Read each reply before sending the next request. The first object returns `{"ready": true}`.
 
 ```jsonl
 {"source":"draft: 15\r\npublished: 15\r\n"}
@@ -65,11 +77,13 @@ Start `python -m tool_precision review`. Keep the process open and send one UTF-
 {"name":"submit_review","arguments":{"candidate_id":"p-73de2bf3dd2d9e8009cd0fee","check":"Draft stays 15 and published becomes 30."}}
 ```
 
-The sample ID works for this exact text and replacement. Copy the returned ID for other proposals. The process exits with code 0 after the first accepted submission. A rejected request or incomplete stream returns a JSON error and exits with code 2. The CLI accepts up to 64 calls, with a maximum of 1 MiB per record including its delimiter. Duplicate keys, malformed UTF-8 and nonstandard numeric literals are rejected.
+This ID works for the exact example above. **Copy the returned ID** for other proposals. The process exits with code `0` after the first accepted submission. A rejected request or incomplete stream returns a JSON error and exits with code `2`.
+
+The CLI accepts up to **64 calls** and **1 MiB per record** including its delimiter. It rejects duplicate keys, malformed UTF-8 and nonstandard numeric literals.
 
 ## Receipt and limits
 
-- `source_sha256` is the hexadecimal SHA-256 digest of the original UTF-8 text. Compare it with the current text before consuming an edit. Preserve raw line endings when loading source elsewhere.
-- `edit.start` is inclusive and `edit.end` exclusive. Both are zero-based Unicode code point offsets into the original string. Confirm that the slice equals `edit.before`. Offsets in bytes or UTF-16 units can differ.
-- The snapshot and result may each contain up to 65,536 characters. Each fragment is limited to 8,192 characters. The check accepts up to 512 characters. Text must be free of NUL and isolated surrogates.
-- Source and preview responses contain the supplied text. Keep them out of logs when reviewing sensitive material. The library opens no network connection.
+- **Source identity.** Compare `source_sha256` with the SHA-256 digest of the current UTF-8 text before consuming an edit. Preserve raw line endings when loading the source.
+- **Offsets.** The range begins at `edit.start` and excludes `edit.end`. Both are zero-based Unicode code point offsets. Confirm that the slice equals `edit.before`. Byte and UTF-16 offsets can differ.
+- **Size.** The source and preview each allow 65,536 characters. Each fragment allows 8,192 and the check allows 512. NUL and isolated surrogates are rejected.
+- **Privacy.** The library opens no network connection. Source and preview responses include the supplied text. Keep sensitive material out of logs.
