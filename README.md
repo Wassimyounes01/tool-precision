@@ -4,6 +4,18 @@
 
 [Quick start](#quick-start) · [Python](#python-example) · [Model tools](#connect-a-model) · [JSON Lines](#json-lines) · [Limits](#receipt-and-limits)
 
+## Which 30 did you mean to change?
+
+A settings file has `trial_days = 30` and `archive_days = 30`. Changing every `30` would break the archive policy. Ask for the match on the trial line, inspect a preview that changes it to 14, then submit that exact preview for review.
+
+- **Edit a price list** — Target the row for one product when two products happen to share a price. Keep the other row intact.
+- **Review generated patches** — Check which characters a suggested replacement touches. Reject an ambiguous match before a separate editor applies it.
+
+> [!TIP]
+> Run `python -B -m tool_precision demo`. Look for the one line that changes in the preview and the line left untouched.
+
+The tool produces a proposal and a receipt in memory. A separate editor applies approved changes. Only the latest preview can be submitted.
+
 ## Quick start
 
 Run the demo from the checkout with **Python 3.10+**. It uses the standard library.
