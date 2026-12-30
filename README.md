@@ -16,6 +16,18 @@ A settings file has `trial_days = 30` and `archive_days = 30`. Changing every `3
 
 The tool produces a proposal and a receipt in memory. A separate editor applies approved changes. Only the latest preview can be submitted.
 
+## Keep a rejected headline from slipping into the final handoff
+
+A chat may contain several proposed headlines followed by “use that one.” An editor returning later has to guess which draft the reviewer meant.
+
+**Worked example** — Read a one-line source containing `Spring preview`. Preview `Spring collection`, then request a second replacement of the original text with `Spring arrivals`. Try submitting the first candidate ID. It should be rejected as stale. Submit the latest ID and inspect the receipt for the original and replacement text.
+
+**What you gain** — The handoff points to one exact proposal. Compare the receipt with the approved wording before applying it through your editor.
+
+**When to keep it simple** — A direct edit is simpler when you own the copy and need no review record. This tool leaves files unchanged.
+
+[Compare related tools](../../../genesis-suite/blob/codex/initial-release/TOOLS.md) · [Test against your current workflow](../../../genesis-suite/blob/codex/initial-release/WORKFLOWS.md)
+
 ## Quick start
 
 Run the demo from the checkout with **Python 3.10+**. It uses the standard library.
